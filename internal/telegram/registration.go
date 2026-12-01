@@ -74,7 +74,7 @@ func (b *Bot) handleSelection(c telebot.Context) error {
 	)
 	admin := &telebot.User{ID: b.adminID}
 	text := fmt.Sprintf(
-		"📩 Запит на реєстрацію\n\nСтудент у списку: %s\nTelegram-профіль: %s\nUsername: %s\nTelegram ID: %d",
+		"📩 Запит на реєстрацію\n\nУчасник у списку: %s\nTelegram-профіль: %s\nUsername: %s\nTelegram ID: %d",
 		student.FullName,
 		telegramDisplayName(c.Sender()),
 		telegramUsername(c.Sender()),

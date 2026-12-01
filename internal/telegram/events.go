@@ -95,7 +95,7 @@ func (e *PaymentEvents) PaymentUnmatched(_ context.Context, payment domain.Payme
 
 func (e *PaymentEvents) CollectionClosed(_ context.Context, collection domain.Collection) {
 	notifyVia(e.client, e.adminID,
-		fmt.Sprintf("🎉 Збір «%s» закрито автоматично: усі зареєстровані студенти сплатили.", collection.Title))
+		fmt.Sprintf("🎉 Збір «%s» закрито автоматично: усі зареєстровані учасники сплатили.", collection.Title))
 }
 
 // unmatchedPaymentText describes a payment that waits for manual matching.

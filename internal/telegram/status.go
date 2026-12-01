@@ -178,13 +178,13 @@ func (w cashPaymentWorkflow) chooseStudent(c telebot.Context) error {
 		}
 	}
 	if len(rows) == 0 {
-		return c.Edit("Немає непогашених студентів.")
+		return c.Edit("Немає учасників, які ще не сплатили цей збір.")
 	}
 	markup.Inline(rows...)
 	if err := c.Respond(); err != nil {
 		return err
 	}
-	return c.Edit("Оберіть студента для готівкового платежу:", markup)
+	return c.Edit("Оберіть учасника для готівкового платежу:", markup)
 }
 
 func (w cashPaymentWorkflow) chooseCollection(c telebot.Context) error {
@@ -273,7 +273,7 @@ func (b *Bot) sendCollectionExport(c telebot.Context, id int64, collections doma
 	}
 	var buffer bytes.Buffer
 	writer := csv.NewWriter(&buffer)
-	if err := writer.Write([]string{"Student Full Name", "Payment Status (Paid/Unpaid)", "Amount (UAH)", "Payment Method", "Paid At Timestamp"}); err != nil {
+	if err := writer.Write([]string{"Member Full Name", "Payment Status (Paid/Unpaid)", "Amount (UAH)", "Payment Method", "Paid At Timestamp"}); err != nil {
 		return err
 	}
 	for _, student := range students {

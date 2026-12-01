@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format is based on
 - A "Назад" button on every step of matching an unmatched payment (choosing the person, the
   collection and the confirmation), so a misclick no longer means starting over.
 
+### Changed
+- The bot says "учасник" instead of "студент" everywhere, so it fits any group, not only a class.
+  The CSV export column is "Member Full Name". The `/students` command keeps its name.
+
 ## [0.2.0] - 2026-11-11
 
 ### Added

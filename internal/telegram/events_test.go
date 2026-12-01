@@ -128,7 +128,7 @@ func TestCollectionCreatedText(t *testing.T) {
 		want        string
 	}{
 		{0, 0, "ще немає"},
-		{25, 25, "всі зареєстровані студенти (25)"},
+		{25, 25, "всі зареєстровані учасники (25)"},
 		{23, 25, "23 з 25"},
 	}
 	for _, test := range tests {

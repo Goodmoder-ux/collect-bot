@@ -328,7 +328,7 @@ func (b *Bot) help(c telebot.Context) error {
 				"/newcollection — створити збір через wizard\n" +
 				"/status — детальний статус збору (вибір зі списку)\n" +
 				"/unmatched — нерозпізнані платежі\n" +
-				"/students — список, пошук та профілі студентів\n" +
+				"/students — список, пошук та профілі учасників\n" +
 				"/report — звіт адміністратора\n" +
 				"/export — CSV-звіт по збору (вибір зі списку)\n" +
 				"/closecollection — закрити збір із підтвердженням\n" +

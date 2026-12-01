@@ -40,6 +40,9 @@ func (f *fakeStudents) GetPendingRegistrationByStudentID(context.Context, int64)
 }
 func (f *fakeStudents) DeletePendingRegistration(context.Context, int64) error { return nil }
 func (f *fakeStudents) ImportNames(context.Context, []string) (int, error)     { return 0, nil }
+func (f *fakeStudents) Rename(context.Context, int64, string) error            { return nil }
+func (f *fakeStudents) Remove(context.Context, int64) (bool, error)            { return false, nil }
+func (f *fakeStudents) Restore(context.Context, int64) error                   { return nil }
 
 func (f *fakeStudents) ListUnregistered(context.Context) ([]domain.Student, error) { return nil, nil }
 func (f *fakeStudents) ListRegistered(context.Context) ([]domain.Student, error) {

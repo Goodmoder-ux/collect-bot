@@ -3,10 +3,13 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/Goodmoder-ux/collect-bot/internal/domain"
+	sqlitedriver "modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 type StudentRepository struct{ db *sql.DB }
@@ -15,8 +18,10 @@ func NewStudentRepository(db *sql.DB) *StudentRepository { return &StudentReposi
 
 var _ domain.StudentRepository = (*StudentRepository)(nil)
 
+const studentColumns = `id, telegram_id, full_name, role, created_at, archived_at`
+
 func (r *StudentRepository) GetByID(ctx context.Context, id int64) (domain.Student, error) {
-	row := r.db.QueryRowContext(ctx, `SELECT id, telegram_id, full_name, role, created_at FROM students WHERE id = ?`, id)
+	row := r.db.QueryRowContext(ctx, `SELECT `+studentColumns+` FROM students WHERE id = ?`, id)
 	student, err := scanStudent(row)
 	if err != nil {
 		return domain.Student{}, fmt.Errorf("get student %d: %w", id, err)
@@ -26,7 +31,7 @@ func (r *StudentRepository) GetByID(ctx context.Context, id int64) (domain.Stude
 
 // GetByTelegramID returns the student linked to telegramID.
 func (r *StudentRepository) GetByTelegramID(ctx context.Context, telegramID int64) (domain.Student, error) {
-	row := r.db.QueryRowContext(ctx, `SELECT id, telegram_id, full_name, role, created_at
+	row := r.db.QueryRowContext(ctx, `SELECT `+studentColumns+`
 		FROM students WHERE telegram_id = ?`, telegramID)
 	student, err := scanStudent(row)
 	if err != nil {
@@ -36,7 +41,8 @@ func (r *StudentRepository) GetByTelegramID(ctx context.Context, telegramID int6
 }
 
 func (r *StudentRepository) SetTelegramID(ctx context.Context, studentID, telegramID int64) error {
-	result, err := r.db.ExecContext(ctx, `UPDATE students SET telegram_id = ? WHERE id = ? AND telegram_id IS NULL`,
+	result, err := r.db.ExecContext(ctx, `UPDATE students SET telegram_id = ?
+		WHERE id = ? AND telegram_id IS NULL AND archived_at IS NULL`,
 		telegramID, studentID)
 	if err != nil {
 		return fmt.Errorf("link student %d to Telegram ID %d: %w", studentID, telegramID, err)
@@ -97,18 +103,18 @@ func (r *StudentRepository) DeletePendingRegistration(ctx context.Context, stude
 }
 
 func (r *StudentRepository) ListUnregistered(ctx context.Context) ([]domain.Student, error) {
-	return r.list(ctx, `WHERE telegram_id IS NULL`)
+	return r.list(ctx, `WHERE telegram_id IS NULL AND archived_at IS NULL`)
 }
 
 func (r *StudentRepository) ListRegistered(ctx context.Context) ([]domain.Student, error) {
-	return r.list(ctx, `WHERE telegram_id IS NOT NULL`)
+	return r.list(ctx, `WHERE telegram_id IS NOT NULL AND archived_at IS NULL`)
 }
 
 func (r *StudentRepository) Search(ctx context.Context, query string) ([]domain.Student, error) {
 	pattern := "%" + strings.TrimSpace(query) + "%"
-	rows, err := r.db.QueryContext(ctx, `SELECT id, telegram_id, full_name, role, created_at
+	rows, err := r.db.QueryContext(ctx, `SELECT `+studentColumns+`
 		FROM students WHERE full_name LIKE ? OR CAST(telegram_id AS TEXT) LIKE ?
-		ORDER BY full_name`, pattern, pattern)
+		ORDER BY archived_at IS NOT NULL, full_name`, pattern, pattern)
 	if err != nil {
 		return nil, fmt.Errorf("search students: %w", err)
 	}
@@ -144,7 +150,7 @@ func (r *StudentRepository) UnlinkTelegramID(ctx context.Context, studentID int6
 
 // list is only called with constant WHERE clauses, never with user input.
 func (r *StudentRepository) list(ctx context.Context, condition string) ([]domain.Student, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT id, telegram_id, full_name, role, created_at FROM students `+condition+` ORDER BY id`) //nolint:gosec // constant condition
+	rows, err := r.db.QueryContext(ctx, `SELECT `+studentColumns+` FROM students `+condition+` ORDER BY id`) //nolint:gosec // constant condition
 	if err != nil {
 		return nil, fmt.Errorf("list students: %w", err)
 	}
@@ -168,11 +174,14 @@ type rowScanner interface{ Scan(...any) error }
 func scanStudent(row rowScanner) (domain.Student, error) {
 	var student domain.Student
 	var telegramID sql.NullInt64
-	var createdAt sqliteTime
-	if err := row.Scan(&student.ID, &telegramID, &student.FullName, &student.Role, &createdAt); err != nil {
+	var createdAt, archivedAt sqliteTime
+	if err := row.Scan(&student.ID, &telegramID, &student.FullName, &student.Role, &createdAt, &archivedAt); err != nil {
 		return domain.Student{}, err
 	}
 	student.CreatedAt = createdAt.Time
+	if archivedAt.valid {
+		student.ArchivedAt = &archivedAt.Time
+	}
 	if telegramID.Valid {
 		student.TelegramID = &telegramID.Int64
 	}
@@ -215,4 +224,77 @@ func (r *StudentRepository) ImportNames(ctx context.Context, names []string) (in
 		return 0, fmt.Errorf("import students: commit: %w", err)
 	}
 	return added, nil
+}
+
+// Rename changes a person's name. Another person with the same name gives ErrNameTaken.
+func (r *StudentRepository) Rename(ctx context.Context, studentID int64, name string) error {
+	result, err := r.db.ExecContext(ctx, `UPDATE students SET full_name = ? WHERE id = ?`, name, studentID)
+	if err != nil {
+		var sqliteErr *sqlitedriver.Error
+		if errors.As(err, &sqliteErr) && sqliteErr.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE {
+			return fmt.Errorf("rename student %d: %w", studentID, domain.ErrNameTaken)
+		}
+		return fmt.Errorf("rename student %d: %w", studentID, err)
+	}
+	return requireOneRow(result, fmt.Sprintf("rename student %d", studentID))
+}
+
+// Remove deletes a person, or archives them when they have payments, so that
+// payment history is never lost. A pending registration request is dropped
+// either way.
+func (r *StudentRepository) Remove(ctx context.Context, studentID int64) (archived bool, err error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, fmt.Errorf("remove student %d: begin: %w", studentID, err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM pending_registrations WHERE student_id = ?`, studentID); err != nil {
+		return false, fmt.Errorf("remove student %d: drop registration request: %w", studentID, err)
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM payments WHERE student_id = ?)`, studentID).Scan(&archived); err != nil {
+		return false, fmt.Errorf("remove student %d: check payments: %w", studentID, err)
+	}
+	var result sql.Result
+	if archived {
+		result, err = tx.ExecContext(ctx, `UPDATE students SET archived_at = CURRENT_TIMESTAMP, telegram_id = NULL
+			WHERE id = ? AND archived_at IS NULL`, studentID)
+	} else {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM reminder_state WHERE student_id = ?`, studentID); err != nil {
+			return false, fmt.Errorf("remove student %d: drop reminder state: %w", studentID, err)
+		}
+		result, err = tx.ExecContext(ctx, `DELETE FROM students WHERE id = ?`, studentID)
+	}
+	if err != nil {
+		return false, fmt.Errorf("remove student %d: %w", studentID, err)
+	}
+	if err := requireOneRow(result, fmt.Sprintf("remove student %d", studentID)); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, fmt.Errorf("remove student %d: commit: %w", studentID, err)
+	}
+	return archived, nil
+}
+
+// Restore returns an archived person to the roster. They are not linked to
+// Telegram, so they pick their name again at /start.
+func (r *StudentRepository) Restore(ctx context.Context, studentID int64) error {
+	result, err := r.db.ExecContext(ctx, `UPDATE students SET archived_at = NULL WHERE id = ? AND archived_at IS NOT NULL`, studentID)
+	if err != nil {
+		return fmt.Errorf("restore student %d: %w", studentID, err)
+	}
+	return requireOneRow(result, fmt.Sprintf("restore student %d", studentID))
+}
+
+// requireOneRow turns "nothing changed" into sql.ErrNoRows, which the bot
+// reports as a record that has been changed or removed meanwhile.
+func requireOneRow(result sql.Result, action string) error {
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("%s: %w", action, err)
+	}
+	if affected != 1 {
+		return fmt.Errorf("%s: %w", action, sql.ErrNoRows)
+	}
+	return nil
 }

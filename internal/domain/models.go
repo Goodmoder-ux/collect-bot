@@ -11,6 +11,9 @@ type Student struct {
 	FullName   string
 	Role       string
 	CreatedAt  time.Time
+	// ArchivedAt is set for a person removed from the roster who has payment
+	// history. Archived people are not offered at /start and get no reminders.
+	ArchivedAt *time.Time
 }
 
 type PendingRegistration struct {
@@ -72,6 +75,13 @@ type StudentRepository interface {
 	// ImportNames adds people to the roster, skipping names that already exist,
 	// and returns how many were added.
 	ImportNames(ctx context.Context, names []string) (int, error)
+	// Rename changes a person's name; ErrNameTaken if another person has it.
+	Rename(ctx context.Context, studentID int64, name string) error
+	// Remove deletes a person without payments. A person with payments is
+	// archived instead, and archived is true.
+	Remove(ctx context.Context, studentID int64) (archived bool, err error)
+	// Restore returns an archived person to the roster, unlinked from Telegram.
+	Restore(ctx context.Context, studentID int64) error
 }
 
 type CollectionRepository interface {

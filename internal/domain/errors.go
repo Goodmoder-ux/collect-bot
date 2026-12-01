@@ -10,4 +10,6 @@ var (
 	ErrAlreadyPaid = errors.New("student already paid the collection")
 	// ErrPaymentAlreadyMatched is returned when a payment is no longer waiting for manual review.
 	ErrPaymentAlreadyMatched = errors.New("payment is already matched")
+	// ErrNameTaken is returned when another person on the roster already has the name.
+	ErrNameTaken = errors.New("name is already on the roster")
 )

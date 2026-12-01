@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/csv"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -32,10 +33,6 @@ func (b *Bot) sendCollectionStatus(c telebot.Context, id int64, collections doma
 	if err != nil {
 		return err
 	}
-	students, err := b.students.ListRegistered(context.Background())
-	if err != nil {
-		return err
-	}
 	paidPayments, err := payments.ListForCollection(context.Background(), id)
 	if err != nil {
 		return err
@@ -47,6 +44,10 @@ func (b *Bot) sendCollectionStatus(c telebot.Context, id int64, collections doma
 			paid[*payment.StudentID] = payment
 			collected += payment.Amount
 		}
+	}
+	students, err := b.collectionPeople(context.Background(), paid)
+	if err != nil {
+		return err
 	}
 	var body strings.Builder
 	count := len(paid)
@@ -68,7 +69,11 @@ func (b *Bot) sendCollectionStatus(c telebot.Context, id int64, collections doma
 		if !ok {
 			continue
 		}
-		fmt.Fprintf(&body, "✅ %s — %s\n", student.FullName, paymentMethodLabel(payment.MatchMethod))
+		name := student.FullName
+		if student.ArchivedAt != nil {
+			name += " (в архіві)"
+		}
+		fmt.Fprintf(&body, "✅ %s — %s\n", name, paymentMethodLabel(payment.MatchMethod))
 	}
 	body.WriteString("\nБоржники:\n")
 	for _, student := range students {
@@ -252,12 +257,37 @@ func (b *Bot) exportCollection(c telebot.Context, collections domain.CollectionR
 	return b.sendCollectionExport(c, id, collections, payments)
 }
 
+// collectionPeople is everyone a collection's status and export list: the
+// people registered now, plus anyone who paid it and has since been archived
+// or unlinked, so a payment never drops out of the report.
+func (b *Bot) collectionPeople(ctx context.Context, paid map[int64]domain.Payment) ([]domain.Student, error) {
+	people, err := b.students.ListRegistered(ctx)
+	if err != nil {
+		return nil, err
+	}
+	listed := make(map[int64]bool, len(people))
+	for _, person := range people {
+		listed[person.ID] = true
+	}
+	missing := make([]int64, 0)
+	for studentID := range paid {
+		if !listed[studentID] {
+			missing = append(missing, studentID)
+		}
+	}
+	slices.Sort(missing)
+	for _, studentID := range missing {
+		person, err := b.students.GetByID(ctx, studentID)
+		if err != nil {
+			return nil, fmt.Errorf("collection people: get payer %d: %w", studentID, err)
+		}
+		people = append(people, person)
+	}
+	return people, nil
+}
+
 func (b *Bot) sendCollectionExport(c telebot.Context, id int64, collections domain.CollectionRepository, payments domain.PaymentRepository) error {
 	collection, err := collections.GetByID(context.Background(), id)
-	if err != nil {
-		return err
-	}
-	students, err := b.students.ListRegistered(context.Background())
 	if err != nil {
 		return err
 	}
@@ -270,6 +300,10 @@ func (b *Bot) sendCollectionExport(c telebot.Context, id int64, collections doma
 		if payment.StudentID != nil {
 			byStudent[*payment.StudentID] = payment
 		}
+	}
+	students, err := b.collectionPeople(context.Background(), byStudent)
+	if err != nil {
+		return err
 	}
 	var buffer bytes.Buffer
 	writer := csv.NewWriter(&buffer)

@@ -13,6 +13,7 @@ import (
 type fakeContext struct {
 	telebot.Context
 	callback  *telebot.Callback
+	data      string
 	sent      []string
 	edited    []string
 	markup    *telebot.ReplyMarkup
@@ -21,6 +22,7 @@ type fakeContext struct {
 
 func (f *fakeContext) Callback() *telebot.Callback { return f.callback }
 func (f *fakeContext) Sender() *telebot.User       { return &telebot.User{ID: 42} }
+func (f *fakeContext) Data() string                { return f.data }
 
 func (f *fakeContext) Send(what any, opts ...any) error {
 	f.sent = append(f.sent, fmt.Sprint(what))

@@ -39,6 +39,7 @@ func (f *fakeStudents) GetPendingRegistrationByStudentID(context.Context, int64)
 	return domain.PendingRegistration{}, errors.New("pending registration not found")
 }
 func (f *fakeStudents) DeletePendingRegistration(context.Context, int64) error { return nil }
+func (f *fakeStudents) ImportNames(context.Context, []string) (int, error)     { return 0, nil }
 
 func (f *fakeStudents) ListUnregistered(context.Context) ([]domain.Student, error) { return nil, nil }
 func (f *fakeStudents) ListRegistered(context.Context) ([]domain.Student, error) {

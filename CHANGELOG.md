@@ -9,6 +9,9 @@ All notable changes to this project are documented here. The format is based on
 ### Added
 - A "Назад" button on every step of matching an unmatched payment (choosing the person, the
   collection and the confirmation), so a misclick no longer means starting over.
+- The admin can add people to the roster from the bot: `/students` → "➕ Додати учасників", then
+  send callsigns (one per line) or a `.txt` file. The bot shows who will be added and who is
+  already on the roster, and saves only after confirmation. `import-students` still works.
 
 ### Changed
 - The bot says "учасник" instead of "студент" everywhere, so it fits any group, not only a class.

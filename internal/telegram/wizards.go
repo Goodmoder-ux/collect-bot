@@ -53,6 +53,13 @@ func (w *collectionWizard) start(c telebot.Context) error {
 	return c.Send("Крок 1/3. Введіть назву збору:")
 }
 
+// reset forgets an unfinished wizard, for when the admin starts something else.
+func (w *collectionWizard) reset(userID int64) {
+	w.mu.Lock()
+	delete(w.state, userID)
+	w.mu.Unlock()
+}
+
 func (w *collectionWizard) cancel(c telebot.Context) error {
 	if c.Sender() == nil {
 		return fmt.Errorf("collection wizard: missing sender")

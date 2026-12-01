@@ -12,6 +12,10 @@ All notable changes to this project are documented here. The format is based on
 - The admin can add people to the roster from the bot: `/students` → "➕ Додати учасників", then
   send callsigns (one per line) or a `.txt` file. The bot shows who will be added and who is
   already on the roster, and saves only after confirmation. `import-students` still works.
+- Rename and delete people from their profile in `/students`. A renamed person who uses the bot
+  is told the new callsign, since payments are matched by it. A person with payments is archived
+  instead of deleted: their history stays, and they get no reminders and are not offered at
+  `/start`. Archived people are marked in `/students` and can be restored.
 
 ### Changed
 - The bot says "учасник" instead of "студент" everywhere, so it fits any group, not only a class.

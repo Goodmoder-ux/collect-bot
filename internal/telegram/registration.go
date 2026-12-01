@@ -55,6 +55,13 @@ func (b *Bot) handleSelection(c telebot.Context) error {
 	if err != nil {
 		return fmt.Errorf("registration: get selected student: %w", err)
 	}
+	if student.ArchivedAt != nil || student.TelegramID != nil {
+		// A button from an older /start list: the record was archived or taken meanwhile.
+		if err := c.Respond(); err != nil {
+			return err
+		}
+		return c.Edit("Цей запис уже недоступний. Надішліть /start, щоб побачити актуальний список.")
+	}
 	if err := b.students.CreatePendingRegistration(context.Background(), c.Sender().ID, studentID, c.Sender().Username); err != nil {
 		return fmt.Errorf("registration: persist pending request: %w", err)
 	}

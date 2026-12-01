@@ -40,7 +40,7 @@ func (b *Bot) handleStart(c telebot.Context) error {
 		rows = append(rows, markup.Row(button))
 	}
 	markup.Inline(rows...)
-	return c.Send("Оберіть своє ПІБ зі списку.\nЯкщо вашого імені немає, зверніться до адміністратора.", markup)
+	return c.Send("Оберіть свій позивний зі списку.\nЯкщо вашого позивного немає, зверніться до адміністратора.", markup)
 }
 
 func (b *Bot) handleSelection(c telebot.Context) error {
@@ -74,7 +74,7 @@ func (b *Bot) handleSelection(c telebot.Context) error {
 	)
 	admin := &telebot.User{ID: b.adminID}
 	text := fmt.Sprintf(
-		"📩 Запит на реєстрацію\n\nУчасник у списку: %s\nTelegram-профіль: %s\nUsername: %s\nTelegram ID: %d",
+		"📩 Запит на реєстрацію\n\nПозивний у списку: %s\nTelegram-профіль: %s\nUsername: %s\nTelegram ID: %d",
 		student.FullName,
 		telegramDisplayName(c.Sender()),
 		telegramUsername(c.Sender()),

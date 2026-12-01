@@ -54,7 +54,7 @@ func (b *Bot) announceCollection(collection domain.Collection, jarURL string) (s
 func collectionAnnouncement(collection domain.Collection, jarURL string) (string, *telebot.ReplyMarkup) {
 	text := fmt.Sprintf(
 		"📢 Новий збір: «%s»\nСума: %s\nДедлайн: %s\n\n"+
-			"Щоб оплатити, відкрийте банку Monobank, вкажіть суму збору і напишіть своє прізвище в коментарі до платежу.",
+			"Щоб оплатити, відкрийте банку Monobank, вкажіть суму збору і напишіть свій позивний у коментарі до платежу.",
 		collection.Title, formatMoney(collection.Amount), collection.DeadlineAt.Format("02.01.2006"))
 	markup := &telebot.ReplyMarkup{}
 	if jarURL != "" {

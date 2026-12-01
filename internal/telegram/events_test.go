@@ -109,7 +109,7 @@ func TestNotifyViaSurvivesBlockedUser(t *testing.T) {
 func TestCollectionAnnouncement(t *testing.T) {
 	collection := domain.Collection{Title: "Квіти", Amount: 15000, DeadlineAt: time.Date(2026, 11, 20, 23, 59, 59, 0, time.UTC)}
 	text, markup := collectionAnnouncement(collection, "https://send.monobank.ua/jar/abc")
-	for _, part := range []string{"Новий збір: «Квіти»", "150.00 грн", "20.11.2026", "прізвище"} {
+	for _, part := range []string{"Новий збір: «Квіти»", "150.00 грн", "20.11.2026", "позивний"} {
 		if !strings.Contains(text, part) {
 			t.Fatalf("text %q lacks %q", text, part)
 		}

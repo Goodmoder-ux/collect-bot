@@ -30,8 +30,8 @@ Commands:
   run                 start the bot (default)
   backup <file.db>    write a consistent copy of the database while the bot runs
   import-students <file|->
-                      add students (one full name per line) to the roster;
-                      existing names are skipped, "-" reads from stdin
+                      add people (one callsign per line) to the roster;
+                      existing callsigns are skipped, "-" reads from stdin
   healthcheck         exit 0 if the running bot reports healthy
   version             print the version
 `

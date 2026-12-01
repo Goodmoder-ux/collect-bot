@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strconv"
 	"time"
 
 	"github.com/Goodmoder-ux/collect-bot/internal/domain"
@@ -91,11 +90,7 @@ func paymentMatchedText(collection domain.Collection, payment domain.Payment) st
 }
 
 func (e *PaymentEvents) PaymentUnmatched(_ context.Context, payment domain.Payment) {
-	markup := &telebot.ReplyMarkup{}
-	markup.Inline(markup.Row(telebot.Btn{
-		Unique: "match_payment", Text: "🧩 Прив'язати", Data: strconv.FormatInt(payment.ID, 10),
-	}))
-	notifyVia(e.client, e.adminID, "❓ Новий нерозпізнаний платіж\n"+unmatchedPaymentText(payment), markup)
+	notifyVia(e.client, e.adminID, "❓ Новий нерозпізнаний платіж\n"+unmatchedPaymentText(payment), matchPaymentMarkup(payment.ID))
 }
 
 func (e *PaymentEvents) CollectionClosed(_ context.Context, collection domain.Collection) {

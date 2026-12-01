@@ -289,15 +289,45 @@ func (w unmatchedWorkflow) list(c telebot.Context) error {
 		return c.Send("Нерозпізнаних платежів немає.")
 	}
 	for _, payment := range items {
-		markup := &telebot.ReplyMarkup{}
-		markup.Inline(markup.Row(telebot.Btn{
-			Unique: "match_payment", Text: "🧩 Прив'язати", Data: strconv.FormatInt(payment.ID, 10),
-		}))
-		if _, err := c.Bot().Send(c.Recipient(), unmatchedPaymentText(payment), markup); err != nil {
+		if _, err := c.Bot().Send(c.Recipient(), unmatchedPaymentText(payment), matchPaymentMarkup(payment.ID)); err != nil {
 			return fmt.Errorf("unmatched workflow: send payment %d: %w", payment.ID, err)
 		}
 	}
 	return nil
+}
+
+// matchPaymentMarkup holds the button that starts matching a payment by hand.
+func matchPaymentMarkup(paymentID int64) *telebot.ReplyMarkup {
+	markup := &telebot.ReplyMarkup{}
+	markup.Inline(markup.Row(telebot.Btn{
+		Unique: "match_payment", Text: "🧩 Прив'язати", Data: strconv.FormatInt(paymentID, 10),
+	}))
+	return markup
+}
+
+// backButton returns to an earlier step of the matching flow; data is what
+// that step's own button carried.
+func backButton(unique, data string) telebot.Btn {
+	return telebot.Btn{Unique: unique, Text: "↩️ Назад", Data: data}
+}
+
+// showPayment is the step before choosing a person: the payment with its match button.
+func (w unmatchedWorkflow) showPayment(c telebot.Context) error {
+	paymentID, err := parseCallbackID(c.Data(), "payment")
+	if err != nil {
+		return err
+	}
+	payment, err := w.payments.GetByID(context.Background(), paymentID)
+	if err != nil {
+		return fmt.Errorf("unmatched workflow: get payment %d: %w", paymentID, err)
+	}
+	if err := c.Respond(); err != nil {
+		return err
+	}
+	if payment.StudentID != nil {
+		return c.Edit(alreadyMatchedText)
+	}
+	return c.Edit(unmatchedPaymentText(payment), matchPaymentMarkup(payment.ID))
 }
 
 func (w unmatchedWorkflow) chooseStudent(c telebot.Context) error {
@@ -314,7 +344,7 @@ func (w unmatchedWorkflow) chooseStudent(c telebot.Context) error {
 		return fmt.Errorf("unmatched workflow: list active collections: %w", err)
 	}
 	markup := &telebot.ReplyMarkup{}
-	rows := make([]telebot.Row, 0, len(students))
+	rows := make([]telebot.Row, 0, len(students)+1)
 	for _, student := range students {
 		unpaid := false
 		for _, collection := range active {
@@ -335,17 +365,16 @@ func (w unmatchedWorkflow) chooseStudent(c telebot.Context) error {
 			Data: fmt.Sprintf("%d|%d", paymentID, student.ID),
 		}))
 	}
+	text := "Оберіть студента для платежу:"
 	if len(rows) == 0 {
-		if err := c.Respond(); err != nil {
-			return err
-		}
-		return c.Edit("Немає непогашених студентів для вибору.")
+		text = "Немає непогашених студентів для вибору."
 	}
+	rows = append(rows, markup.Row(backButton("match_back_payment", strconv.FormatInt(paymentID, 10))))
 	markup.Inline(rows...)
 	if err := c.Respond(); err != nil {
 		return err
 	}
-	return c.Edit("Оберіть студента для платежу:", markup)
+	return c.Edit(text, markup)
 }
 
 func (w unmatchedWorkflow) chooseCollection(c telebot.Context) error {
@@ -362,7 +391,7 @@ func (w unmatchedWorkflow) chooseCollection(c telebot.Context) error {
 		return err
 	}
 	markup := &telebot.ReplyMarkup{}
-	rows := make([]telebot.Row, 0, len(collections))
+	rows := make([]telebot.Row, 0, len(collections)+1)
 	for _, collection := range collections {
 		// A student can pay a collection only once, so paid ones are not offered.
 		paid, err := w.payments.ExistsForStudentCollection(context.Background(), studentID, collection.ID)
@@ -377,14 +406,16 @@ func (w unmatchedWorkflow) chooseCollection(c telebot.Context) error {
 			Data: fmt.Sprintf("%s|%d", c.Data(), collection.ID),
 		}))
 	}
+	text := "Оберіть активний збір:"
+	if len(rows) == 0 {
+		text = "Цей студент уже оплатив усі активні збори."
+	}
+	rows = append(rows, markup.Row(backButton("match_back_students", parts[0])))
+	markup.Inline(rows...)
 	if err := c.Respond(); err != nil {
 		return err
 	}
-	if len(rows) == 0 {
-		return c.Edit("Цей студент уже оплатив усі активні збори.")
-	}
-	markup.Inline(rows...)
-	return c.Edit("Оберіть активний збір:", markup)
+	return c.Edit(text, markup)
 }
 
 func (w unmatchedWorkflow) confirm(c telebot.Context) error {
@@ -393,10 +424,13 @@ func (w unmatchedWorkflow) confirm(c telebot.Context) error {
 		return fmt.Errorf("unmatched workflow: invalid collection selection")
 	}
 	markup := &telebot.ReplyMarkup{}
-	markup.Inline(markup.Row(
-		telebot.Btn{Unique: "match_confirm", Text: "✅ Підтвердити", Data: c.Data()},
-		telebot.Btn{Unique: "match_cancel", Text: "❌ Скасувати", Data: c.Data()},
-	))
+	markup.Inline(
+		markup.Row(
+			telebot.Btn{Unique: "match_confirm", Text: "✅ Підтвердити", Data: c.Data()},
+			telebot.Btn{Unique: "match_cancel", Text: "❌ Скасувати", Data: c.Data()},
+		),
+		markup.Row(backButton("match_back_collections", parts[0]+"|"+parts[1])),
+	)
 	if err := c.Respond(); err != nil {
 		return err
 	}

@@ -184,6 +184,9 @@ func (b *Bot) RegisterAdminStudentHandlers(
 	b.Client.Handle(&telebot.Btn{Unique: "match_student"}, b.RequireAdmin(workflow.chooseCollection))
 	b.Client.Handle(&telebot.Btn{Unique: "match_collection"}, b.RequireAdmin(workflow.confirm))
 	b.Client.Handle(&telebot.Btn{Unique: "match_confirm"}, b.RequireAdmin(workflow.execute))
+	b.Client.Handle(&telebot.Btn{Unique: "match_back_payment"}, b.RequireAdmin(workflow.showPayment))
+	b.Client.Handle(&telebot.Btn{Unique: "match_back_students"}, b.RequireAdmin(workflow.chooseStudent))
+	b.Client.Handle(&telebot.Btn{Unique: "match_back_collections"}, b.RequireAdmin(workflow.chooseCollection))
 	b.Client.Handle(&telebot.Btn{Unique: "match_cancel"}, b.RequireAdmin(func(c telebot.Context) error {
 		if err := c.Respond(); err != nil {
 			return err

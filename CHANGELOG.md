@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+- A "Назад" button on every step of matching an unmatched payment (choosing the person, the
+  collection and the confirmation), so a misclick no longer means starting over.
+
 ## [0.2.0] - 2026-11-11
 
 ### Added

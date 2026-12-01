@@ -69,6 +69,9 @@ type StudentRepository interface {
 	CreatePendingRegistration(ctx context.Context, telegramID, studentID int64, username string) error
 	GetPendingRegistrationByStudentID(ctx context.Context, studentID int64) (PendingRegistration, error)
 	DeletePendingRegistration(ctx context.Context, studentID int64) error
+	// ImportNames adds people to the roster, skipping names that already exist,
+	// and returns how many were added.
+	ImportNames(ctx context.Context, names []string) (int, error)
 }
 
 type CollectionRepository interface {

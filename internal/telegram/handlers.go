@@ -23,9 +23,37 @@ func (b *Bot) RegisterAdminStudentHandlers(
 	collectionWizard := newCollectionWizard(collections, b.adminID, func(collection domain.Collection) (int, int) {
 		return b.announceCollection(collection, jarURL)
 	})
-	b.Client.Handle("/newcollection", b.RequireAdmin(collectionWizard.start))
-	b.Client.Handle("/cancel", b.RequireAdmin(collectionWizard.cancel))
-	b.Client.Handle(telebot.OnText, collectionWizard.text)
+	roster := newRosterImport(b.students, b.adminID)
+	b.Client.Handle("/newcollection", b.RequireAdmin(func(c telebot.Context) error {
+		roster.reset(c.Sender().ID)
+		return collectionWizard.start(c)
+	}))
+	b.Client.Handle("/cancel", b.RequireAdmin(func(c telebot.Context) error {
+		if roster.reset(c.Sender().ID) {
+			return c.Send("Додавання учасників скасовано.")
+		}
+		return collectionWizard.cancel(c)
+	}))
+	b.Client.Handle(telebot.OnText, func(c telebot.Context) error {
+		if handled, err := roster.text(c); handled {
+			return err
+		}
+		return collectionWizard.text(c)
+	})
+	b.Client.Handle(telebot.OnDocument, roster.document)
+	b.Client.Handle(&telebot.Btn{Unique: "roster_add"}, b.RequireAdmin(func(c telebot.Context) error {
+		collectionWizard.reset(c.Sender().ID)
+		return roster.start(c)
+	}))
+	b.Client.Handle(&telebot.Btn{Unique: "roster_add_back"}, b.RequireAdmin(func(c telebot.Context) error {
+		roster.reset(c.Sender().ID)
+		if err := c.Respond(); err != nil {
+			return err
+		}
+		return b.renderStudentList(c, "", true)
+	}))
+	b.Client.Handle(&telebot.Btn{Unique: "roster_add_confirm"}, b.RequireAdmin(roster.confirm))
+	b.Client.Handle(&telebot.Btn{Unique: "roster_add_cancel"}, b.RequireAdmin(roster.cancel))
 	b.Client.Handle(&telebot.Btn{Unique: "collection_deadline"}, b.RequireAdmin(collectionWizard.deadline))
 	b.Client.Handle(&telebot.Btn{Unique: "collection_confirm"}, b.RequireAdmin(collectionWizard.confirmCallback))
 	b.Client.Handle(&telebot.Btn{Unique: "collection_cancel"}, b.RequireAdmin(collectionWizard.confirmCallback))
@@ -328,7 +356,7 @@ func (b *Bot) help(c telebot.Context) error {
 				"/newcollection — створити збір через wizard\n" +
 				"/status — детальний статус збору (вибір зі списку)\n" +
 				"/unmatched — нерозпізнані платежі\n" +
-				"/students — список, пошук та профілі учасників\n" +
+				"/students — список, пошук та профілі учасників, додавання нових\n" +
 				"/report — звіт адміністратора\n" +
 				"/export — CSV-звіт по збору (вибір зі списку)\n" +
 				"/closecollection — закрити збір із підтвердженням\n" +

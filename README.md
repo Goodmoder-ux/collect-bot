@@ -43,6 +43,9 @@ Then add your students to the roster (one full name per line, e.g. `Петрен
 docker compose exec -T bot /group-fund-bot import-students - < students.txt
 ```
 
+You can also do this in the bot itself: `/students` → "➕ Додати учасників", then send the names
+(one per line) or a `.txt` file with one name per line.
+
 Students can now open the bot, send `/start` and pick their name. You approve each request in Telegram.
 
 ## Configuration

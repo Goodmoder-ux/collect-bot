@@ -20,15 +20,23 @@ func (b *Bot) renderStudentList(c telebot.Context, query string, edit bool) erro
 	if err != nil {
 		return fmt.Errorf("students: search: %w", err)
 	}
+	addButton := telebot.Btn{Unique: "roster_add", Text: "➕ Додати учасників", Data: ""}
 	if len(students) == 0 {
 		message := "Учасників за цим запитом не знайдено."
-		if edit {
-			return c.Edit(message)
+		var opts []any
+		if query == "" {
+			message = "👥 Список учасників порожній.\nДодайте позивні, щоб люди могли зареєструватися через /start."
+			markup := &telebot.ReplyMarkup{}
+			markup.Inline(markup.Row(addButton))
+			opts = append(opts, markup)
 		}
-		return c.Send(message)
+		if edit {
+			return c.Edit(message, opts...)
+		}
+		return c.Send(message, opts...)
 	}
 	markup := &telebot.ReplyMarkup{}
-	rows := make([]telebot.Row, 0, len(students)+1)
+	rows := make([]telebot.Row, 0, len(students)+2)
 	for _, student := range students {
 		status := "не прив'язаний"
 		if student.TelegramID != nil {
@@ -39,7 +47,10 @@ func (b *Bot) renderStudentList(c telebot.Context, query string, edit bool) erro
 			Data: strconv.FormatInt(student.ID, 10),
 		}))
 	}
-	rows = append(rows, markup.Row(telebot.Btn{Unique: "admin_students_help", Text: "ℹ️ Як шукати", Data: ""}))
+	rows = append(rows, markup.Row(
+		addButton,
+		telebot.Btn{Unique: "admin_students_help", Text: "ℹ️ Як шукати", Data: ""},
+	))
 	markup.Inline(rows...)
 	title := "👥 Учасники\nОберіть учасника для перегляду профілю."
 	if query != "" {

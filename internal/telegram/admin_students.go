@@ -21,7 +21,7 @@ func (b *Bot) renderStudentList(c telebot.Context, query string, edit bool) erro
 		return fmt.Errorf("students: search: %w", err)
 	}
 	if len(students) == 0 {
-		message := "Студентів за цим запитом не знайдено."
+		message := "Учасників за цим запитом не знайдено."
 		if edit {
 			return c.Edit(message)
 		}
@@ -41,7 +41,7 @@ func (b *Bot) renderStudentList(c telebot.Context, query string, edit bool) erro
 	}
 	rows = append(rows, markup.Row(telebot.Btn{Unique: "admin_students_help", Text: "ℹ️ Як шукати", Data: ""}))
 	markup.Inline(rows...)
-	title := "👥 Студенти\nОберіть студента для перегляду профілю."
+	title := "👥 Учасники\nОберіть учасника для перегляду профілю."
 	if query != "" {
 		title = fmt.Sprintf("👥 Результати пошуку: %s", query)
 	}
@@ -65,7 +65,7 @@ func (b *Bot) showStudentProfile(c telebot.Context, payments domain.PaymentRepos
 		return fmt.Errorf("students: list payment history: %w", err)
 	}
 	var body strings.Builder
-	fmt.Fprintf(&body, "👤 Профіль студента\n\nПІБ: %s\nID: %d\nTelegram: %s\n\n",
+	fmt.Fprintf(&body, "👤 Профіль учасника\n\nПІБ: %s\nID: %d\nTelegram: %s\n\n",
 		student.FullName, student.ID, telegramIDLabel(student.TelegramID))
 	body.WriteString("Історія платежів:\n")
 	if len(history) == 0 {
@@ -110,7 +110,7 @@ func (b *Bot) confirmStudentUnlink(c telebot.Context) error {
 	if err := c.Respond(); err != nil {
 		return err
 	}
-	return c.Edit(fmt.Sprintf("Відв'язати Telegram-акаунт студента %s?\nІсторія платежів збережеться.", student.FullName), markup)
+	return c.Edit(fmt.Sprintf("Відв'язати Telegram-акаунт учасника %s?\nІсторія платежів збережеться.", student.FullName), markup)
 }
 
 func parseCallbackID(value, kind string) (int64, error) {

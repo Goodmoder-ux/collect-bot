@@ -15,7 +15,7 @@ const (
 	genericErrorText   = "⚠️ Сталася помилка. Спробуйте ще раз трохи пізніше."
 	notFoundText       = "Запис не знайдено. Можливо, його вже змінено або видалено."
 	collectionDoneText = "Цей збір уже закрито."
-	alreadyPaidText    = "Цей студент уже оплатив цей збір."
+	alreadyPaidText    = "Цей учасник уже оплатив цей збір."
 	alreadyMatchedText = "Цей платіж уже прив'язано."
 )
 

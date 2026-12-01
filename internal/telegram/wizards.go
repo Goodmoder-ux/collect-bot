@@ -165,7 +165,7 @@ func sameAmountWarning(active []domain.Collection, amount int64) string {
 	for _, collection := range active {
 		if collection.Amount == amount {
 			return fmt.Sprintf("\n\n⚠️ Уже є активний збір «%s» на таку саму суму. "+
-				"Платіж студента автоматично піде до того з цих зборів, який він ще не оплатив і в якого ближчий дедлайн.",
+				"Платіж учасника автоматично піде до того з цих зборів, який він ще не оплатив і в якого ближчий дедлайн.",
 				collection.Title)
 		}
 	}
@@ -205,11 +205,11 @@ func collectionCreatedText(title string, sent, total int) string {
 	text := fmt.Sprintf("✅ Збір «%s» створено.\n", title)
 	switch {
 	case total == 0:
-		return text + "Зареєстрованих студентів ще немає, тож сповіщення нікому не надіслано."
+		return text + "Зареєстрованих учасників ще немає, тож сповіщення нікому не надіслано."
 	case sent == total:
-		return text + fmt.Sprintf("Сповіщення отримали всі зареєстровані студенти (%d).", total)
+		return text + fmt.Sprintf("Сповіщення отримали всі зареєстровані учасники (%d).", total)
 	default:
-		return text + fmt.Sprintf("Сповіщення отримали %d з %d зареєстрованих студентів. Решта, ймовірно, заблокували бота.", sent, total)
+		return text + fmt.Sprintf("Сповіщення отримали %d з %d зареєстрованих учасників. Решта, ймовірно, заблокували бота.", sent, total)
 	}
 }
 
@@ -365,9 +365,9 @@ func (w unmatchedWorkflow) chooseStudent(c telebot.Context) error {
 			Data: fmt.Sprintf("%d|%d", paymentID, student.ID),
 		}))
 	}
-	text := "Оберіть студента для платежу:"
+	text := "Оберіть учасника для платежу:"
 	if len(rows) == 0 {
-		text = "Немає непогашених студентів для вибору."
+		text = "Немає учасників, які ще не сплатили активні збори."
 	}
 	rows = append(rows, markup.Row(backButton("match_back_payment", strconv.FormatInt(paymentID, 10))))
 	markup.Inline(rows...)
@@ -408,7 +408,7 @@ func (w unmatchedWorkflow) chooseCollection(c telebot.Context) error {
 	}
 	text := "Оберіть активний збір:"
 	if len(rows) == 0 {
-		text = "Цей студент уже оплатив усі активні збори."
+		text = "Цей учасник уже оплатив усі активні збори."
 	}
 	rows = append(rows, markup.Row(backButton("match_back_students", parts[0])))
 	markup.Inline(rows...)
@@ -434,7 +434,7 @@ func (w unmatchedWorkflow) confirm(c telebot.Context) error {
 	if err := c.Respond(); err != nil {
 		return err
 	}
-	return c.Edit(fmt.Sprintf("Підтвердити прив'язку платежу #%s до студента #%s та збору #%s?", parts[0], parts[1], parts[2]), markup)
+	return c.Edit(fmt.Sprintf("Підтвердити прив'язку платежу #%s до учасника #%s та збору #%s?", parts[0], parts[1], parts[2]), markup)
 }
 
 func (w unmatchedWorkflow) execute(c telebot.Context) error {

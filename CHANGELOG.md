@@ -12,7 +12,10 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 - The bot says "учасник" instead of "студент" everywhere, so it fits any group, not only a class.
-  The CSV export column is "Member Full Name". The `/students` command keeps its name.
+  The `/students` command keeps its name.
+- People are identified by a callsign ("позивний") instead of a surname or full name: in
+  registration, payment instructions, profiles, search help and the CSV export column
+  ("Callsign"). Payment matching is unchanged, so the roster should list callsigns.
 
 ## [0.2.0] - 2026-11-11
 

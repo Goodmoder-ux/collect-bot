@@ -47,7 +47,7 @@ func (b *Bot) RegisterAdminStudentHandlers(
 		if err := c.Respond(); err != nil {
 			return err
 		}
-		return c.Edit("Пошук: /students частина ПІБ або Telegram ID\nНаприклад: /students Петренко")
+		return c.Edit("Пошук: /students частина позивного або Telegram ID\nНаприклад: /students Сокіл")
 	}))
 	b.Client.Handle(&telebot.Btn{Unique: "admin_student_unlink"}, b.RequireAdmin(b.confirmStudentUnlink))
 	b.Client.Handle(&telebot.Btn{Unique: "admin_student_unlink_cancel"}, b.RequireAdmin(func(c telebot.Context) error {
@@ -149,7 +149,7 @@ func (b *Bot) RegisterAdminStudentHandlers(
 			"💳 Оплата через Monobank\n\n"+
 				"1. Відкрийте банку за кнопкою нижче.\n"+
 				"2. Вкажіть суму збору.\n"+
-				"3. У коментарі до платежу напишіть своє українське прізвище.\n\n"+
+				"3. У коментарі до платежу напишіть свій позивний.\n\n"+
 				"Після переказу платіж буде перевірено автоматично.",
 			markup,
 		)
@@ -341,7 +341,7 @@ func (b *Bot) help(c telebot.Context) error {
 			"/collections — активні збори та ваш статус\n" +
 			"/jar — відкрити банку Monobank та інструкція оплати\n" +
 			"/help — показати цю довідку\n\n" +
-			"Після оплати вкажіть своє українське прізвище в коментарі до переказу.",
+			"Під час оплати вкажіть свій позивний у коментарі до переказу.",
 	)
 }
 

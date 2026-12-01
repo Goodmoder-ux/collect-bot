@@ -273,7 +273,7 @@ func (b *Bot) sendCollectionExport(c telebot.Context, id int64, collections doma
 	}
 	var buffer bytes.Buffer
 	writer := csv.NewWriter(&buffer)
-	if err := writer.Write([]string{"Member Full Name", "Payment Status (Paid/Unpaid)", "Amount (UAH)", "Payment Method", "Paid At Timestamp"}); err != nil {
+	if err := writer.Write([]string{"Callsign", "Payment Status (Paid/Unpaid)", "Amount (UAH)", "Payment Method", "Paid At Timestamp"}); err != nil {
 		return err
 	}
 	for _, student := range students {

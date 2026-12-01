@@ -65,7 +65,7 @@ func (b *Bot) showStudentProfile(c telebot.Context, payments domain.PaymentRepos
 		return fmt.Errorf("students: list payment history: %w", err)
 	}
 	var body strings.Builder
-	fmt.Fprintf(&body, "👤 Профіль учасника\n\nПІБ: %s\nID: %d\nTelegram: %s\n\n",
+	fmt.Fprintf(&body, "👤 Профіль учасника\n\nПозивний: %s\nID: %d\nTelegram: %s\n\n",
 		student.FullName, student.ID, telegramIDLabel(student.TelegramID))
 	body.WriteString("Історія платежів:\n")
 	if len(history) == 0 {

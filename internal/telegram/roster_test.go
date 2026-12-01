@@ -2,11 +2,13 @@ package telegram
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"io"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Goodmoder-ux/collect-bot/internal/domain"
 	"gopkg.in/telebot.v3"
@@ -16,11 +18,59 @@ const testAdminID = 42 // fakeContext.Sender
 
 type fakeRoster struct {
 	domain.StudentRepository
-	roster   []domain.Student
-	imported []string
+	roster       []domain.Student
+	imported     []string
+	withPayments map[int64]bool
 }
 
 func (f *fakeRoster) Search(context.Context, string) ([]domain.Student, error) { return f.roster, nil }
+
+func (f *fakeRoster) GetByID(_ context.Context, id int64) (domain.Student, error) {
+	for _, student := range f.roster {
+		if student.ID == id {
+			return student, nil
+		}
+	}
+	return domain.Student{}, sql.ErrNoRows
+}
+
+func (f *fakeRoster) Rename(_ context.Context, id int64, name string) error {
+	for i := range f.roster {
+		if f.roster[i].ID == id {
+			f.roster[i].FullName = name
+			return nil
+		}
+	}
+	return sql.ErrNoRows
+}
+
+// Remove archives people whose ID is in withPayments, as the real repository
+// does for people with payment history.
+func (f *fakeRoster) Remove(_ context.Context, id int64) (bool, error) {
+	for i, student := range f.roster {
+		if student.ID != id {
+			continue
+		}
+		if f.withPayments[id] {
+			now := time.Now()
+			f.roster[i].ArchivedAt, f.roster[i].TelegramID = &now, nil
+			return true, nil
+		}
+		f.roster = slices.Delete(f.roster, i, i+1)
+		return false, nil
+	}
+	return false, sql.ErrNoRows
+}
+
+func (f *fakeRoster) Restore(_ context.Context, id int64) error {
+	for i := range f.roster {
+		if f.roster[i].ID == id && f.roster[i].ArchivedAt != nil {
+			f.roster[i].ArchivedAt = nil
+			return nil
+		}
+	}
+	return sql.ErrNoRows
+}
 
 func (f *fakeRoster) ImportNames(_ context.Context, names []string) (int, error) {
 	f.imported = append(f.imported, names...)
@@ -34,7 +84,13 @@ func newTestRoster() (*rosterImport, *fakeRoster) {
 
 func TestRosterCandidates(t *testing.T) {
 	lines := []string{"  Вовк ", "", "сокіл", "Грім", "вовк", strings.Repeat("я", rosterMaxNameLength+1), "Сірий   Лис"}
-	added, existing, tooLong := rosterCandidates(lines, []domain.Student{{FullName: "Сокіл"}})
+	archivedAt := time.Now()
+	lines = append(lines, "Грак")
+	added, existing, archived, tooLong := rosterCandidates(lines,
+		[]domain.Student{{FullName: "Сокіл"}, {FullName: "Грак", ArchivedAt: &archivedAt}})
+	if !slices.Equal(archived, []string{"Грак"}) {
+		t.Fatalf("archived = %v, want the archived callsign reported separately", archived)
+	}
 	if want := []string{"Вовк", "Грім", "Сірий Лис"}; !slices.Equal(added, want) {
 		t.Fatalf("added = %v, want %v", added, want)
 	}

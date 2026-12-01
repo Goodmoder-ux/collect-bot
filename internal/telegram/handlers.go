@@ -24,13 +24,27 @@ func (b *Bot) RegisterAdminStudentHandlers(
 		return b.announceCollection(collection, jarURL)
 	})
 	roster := newRosterImport(b.students, b.adminID)
+	rename := newRosterRename(b.students, b.adminID, func(telegramID int64, text string) bool {
+		return b.notify(telegramID, text)
+	})
+	// Only one typed-input flow is active at a time: starting one drops the others.
+	resetInput := func(userID int64) {
+		roster.reset(userID)
+		rename.reset(userID)
+		collectionWizard.reset(userID)
+	}
 	b.Client.Handle("/newcollection", b.RequireAdmin(func(c telebot.Context) error {
-		roster.reset(c.Sender().ID)
+		resetInput(c.Sender().ID)
 		return collectionWizard.start(c)
 	}))
 	b.Client.Handle("/cancel", b.RequireAdmin(func(c telebot.Context) error {
-		if roster.reset(c.Sender().ID) {
+		addingCancelled := roster.reset(c.Sender().ID)
+		renameCancelled := rename.reset(c.Sender().ID)
+		switch {
+		case addingCancelled:
 			return c.Send("Додавання учасників скасовано.")
+		case renameCancelled:
+			return c.Send("Перейменування скасовано.")
 		}
 		return collectionWizard.cancel(c)
 	}))
@@ -38,12 +52,36 @@ func (b *Bot) RegisterAdminStudentHandlers(
 		if handled, err := roster.text(c); handled {
 			return err
 		}
+		if handled, err := rename.text(c); handled {
+			return err
+		}
 		return collectionWizard.text(c)
 	})
 	b.Client.Handle(telebot.OnDocument, roster.document)
 	b.Client.Handle(&telebot.Btn{Unique: "roster_add"}, b.RequireAdmin(func(c telebot.Context) error {
-		collectionWizard.reset(c.Sender().ID)
+		resetInput(c.Sender().ID)
 		return roster.start(c)
+	}))
+	showProfile := func(c telebot.Context) error {
+		if err := c.Respond(); err != nil {
+			return err
+		}
+		return b.showStudentProfile(c, payments, collections)
+	}
+	b.Client.Handle(&telebot.Btn{Unique: "admin_student_back"}, b.RequireAdmin(showProfile))
+	b.Client.Handle(&telebot.Btn{Unique: "admin_student_remove"}, b.RequireAdmin(func(c telebot.Context) error {
+		return b.confirmStudentRemove(c, payments)
+	}))
+	b.Client.Handle(&telebot.Btn{Unique: "admin_student_remove_confirm"}, b.RequireAdmin(b.removeStudent))
+	b.Client.Handle(&telebot.Btn{Unique: "admin_student_restore"}, b.RequireAdmin(b.restoreStudent))
+	b.Client.Handle(&telebot.Btn{Unique: "rename_start"}, b.RequireAdmin(func(c telebot.Context) error {
+		resetInput(c.Sender().ID)
+		return rename.start(c)
+	}))
+	b.Client.Handle(&telebot.Btn{Unique: "rename_confirm"}, b.RequireAdmin(rename.confirm))
+	b.Client.Handle(&telebot.Btn{Unique: "rename_cancel"}, b.RequireAdmin(func(c telebot.Context) error {
+		rename.reset(c.Sender().ID)
+		return showProfile(c)
 	}))
 	b.Client.Handle(&telebot.Btn{Unique: "roster_add_back"}, b.RequireAdmin(func(c telebot.Context) error {
 		roster.reset(c.Sender().ID)
@@ -356,7 +394,7 @@ func (b *Bot) help(c telebot.Context) error {
 				"/newcollection — створити збір через wizard\n" +
 				"/status — детальний статус збору (вибір зі списку)\n" +
 				"/unmatched — нерозпізнані платежі\n" +
-				"/students — список, пошук та профілі учасників, додавання нових\n" +
+				"/students — список і пошук учасників; додавання, перейменування, видалення\n" +
 				"/report — звіт адміністратора\n" +
 				"/export — CSV-звіт по збору (вибір зі списку)\n" +
 				"/closecollection — закрити збір із підтвердженням\n" +

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Goodmoder-ux/collect-bot/internal/domain"
 	"gopkg.in/telebot.v3"
@@ -39,7 +40,10 @@ func (b *Bot) renderStudentList(c telebot.Context, query string, edit bool) erro
 	rows := make([]telebot.Row, 0, len(students)+2)
 	for _, student := range students {
 		status := "не прив'язаний"
-		if student.TelegramID != nil {
+		switch {
+		case student.ArchivedAt != nil:
+			status = "🗄 в архіві"
+		case student.TelegramID != nil:
 			status = "прив'язаний"
 		}
 		rows = append(rows, markup.Row(telebot.Btn{
@@ -76,8 +80,12 @@ func (b *Bot) showStudentProfile(c telebot.Context, payments domain.PaymentRepos
 		return fmt.Errorf("students: list payment history: %w", err)
 	}
 	var body strings.Builder
-	fmt.Fprintf(&body, "👤 Профіль учасника\n\nПозивний: %s\nID: %d\nTelegram: %s\n\n",
+	fmt.Fprintf(&body, "👤 Профіль учасника\n\nПозивний: %s\nID: %d\nTelegram: %s\n",
 		student.FullName, student.ID, telegramIDLabel(student.TelegramID))
+	if student.ArchivedAt != nil {
+		fmt.Fprintf(&body, "Статус: 🗄 в архіві з %s\n", student.ArchivedAt.In(time.Local).Format("02.01.2006"))
+	}
+	body.WriteString("\n")
 	body.WriteString("Історія платежів:\n")
 	if len(history) == 0 {
 		body.WriteString("Платежів ще немає.\n")
@@ -100,6 +108,12 @@ func (b *Bot) showStudentProfile(c telebot.Context, payments domain.PaymentRepos
 			Unique: "admin_student_unlink", Text: "🔓 Відв'язати Telegram", Data: strconv.FormatInt(student.ID, 10),
 		}))
 	}
+	data := strconv.FormatInt(student.ID, 10)
+	manage := telebot.Btn{Unique: "admin_student_remove", Text: "🗑 Видалити", Data: data}
+	if student.ArchivedAt != nil {
+		manage = telebot.Btn{Unique: "admin_student_restore", Text: "♻️ Відновити", Data: data}
+	}
+	rows = append(rows, markup.Row(telebot.Btn{Unique: "rename_start", Text: "✏️ Перейменувати", Data: data}, manage))
 	markup.Inline(rows...)
 	return c.Edit(body.String(), markup)
 }

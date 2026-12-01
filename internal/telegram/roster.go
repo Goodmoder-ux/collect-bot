@@ -134,23 +134,28 @@ func rosterFileLines(content []byte) ([]string, error) {
 }
 
 // rosterCandidates sorts input lines into new names, names already on the
-// roster and lines too long to be a callsign. Blank lines and repeats within
+// roster, names in the archive and lines too long to be a callsign. Blank lines and repeats within
 // the input are dropped. Comparison ignores case, because payment matching
 // does too: "Сокіл" and "сокіл" would make every payment ambiguous.
-func rosterCandidates(lines []string, roster []domain.Student) (added, existing, tooLong []string) {
+func rosterCandidates(lines []string, roster []domain.Student) (added, existing, archived, tooLong []string) {
 	seen := make(map[string]bool, len(roster)+len(lines))
+	inArchive := make(map[string]bool)
 	for _, student := range roster {
-		seen[strings.ToLower(strings.Join(strings.Fields(student.FullName), " "))] = true
+		key := strings.ToLower(normalizeRosterName(student.FullName))
+		seen[key] = true
+		inArchive[key] = student.ArchivedAt != nil
 	}
 	inInput := make(map[string]bool, len(lines))
 	for _, line := range lines {
-		name := strings.Join(strings.Fields(line), " ")
+		name := normalizeRosterName(line)
 		key := strings.ToLower(name)
 		switch {
 		case name == "" || inInput[key]:
 			continue
 		case utf8.RuneCountInString(name) > rosterMaxNameLength:
 			tooLong = append(tooLong, name)
+		case inArchive[key]:
+			archived = append(archived, name)
 		case seen[key]:
 			existing = append(existing, name)
 		default:
@@ -158,7 +163,12 @@ func rosterCandidates(lines []string, roster []domain.Student) (added, existing,
 		}
 		inInput[key] = true
 	}
-	return added, existing, tooLong
+	return added, existing, archived, tooLong
+}
+
+// normalizeRosterName collapses the whitespace in a name the admin typed.
+func normalizeRosterName(line string) string {
+	return strings.Join(strings.Fields(line), " ")
 }
 
 func (r *rosterImport) preview(c telebot.Context, lines []string) error {
@@ -166,7 +176,7 @@ func (r *rosterImport) preview(c telebot.Context, lines []string) error {
 	if err != nil {
 		return fmt.Errorf("roster import: list roster: %w", err)
 	}
-	added, existing, tooLong := rosterCandidates(lines, roster)
+	added, existing, archived, tooLong := rosterCandidates(lines, roster)
 	var body strings.Builder
 	if len(added) == 0 {
 		body.WriteString("Нових позивних немає.\n")
@@ -177,6 +187,10 @@ func (r *rosterImport) preview(c telebot.Context, lines []string) error {
 	if len(existing) > 0 {
 		fmt.Fprintf(&body, "\nУже є у списку, пропущено (%d):\n", len(existing))
 		writeNameList(&body, existing)
+	}
+	if len(archived) > 0 {
+		fmt.Fprintf(&body, "\nВ архіві, пропущено (%d) — відновіть їх у профілі через /students:\n", len(archived))
+		writeNameList(&body, archived)
 	}
 	if len(tooLong) > 0 {
 		fmt.Fprintf(&body, "\nЗадовгі (понад %d символи), пропущено (%d):\n", rosterMaxNameLength, len(tooLong))

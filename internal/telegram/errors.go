@@ -17,6 +17,7 @@ const (
 	collectionDoneText = "Цей збір уже закрито."
 	alreadyPaidText    = "Цей учасник уже оплатив цей збір."
 	alreadyMatchedText = "Цей платіж уже прив'язано."
+	nameTakenText      = "Такий позивний уже є у списку."
 )
 
 var errHandlerPanic = errors.New("telegram: handler panicked")
@@ -43,6 +44,8 @@ func userMessage(err error) (text string, expected bool) {
 		return alreadyPaidText, true
 	case errors.Is(err, domain.ErrPaymentAlreadyMatched):
 		return alreadyMatchedText, true
+	case errors.Is(err, domain.ErrNameTaken):
+		return nameTakenText, true
 	case errors.Is(err, sql.ErrNoRows):
 		return notFoundText, true
 	default:

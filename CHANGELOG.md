@@ -17,6 +17,11 @@ All notable changes to this project are documented here. The format is based on
   instead of deleted: their history stays, and they get no reminders and are not offered at
   `/start`. Archived people are marked in `/students` and can be restored.
 
+### Fixed
+- A person who paid a collection and was later archived or unlinked from Telegram no longer
+  disappears from that collection's status and CSV export, and the paid count no longer goes
+  above 100%.
+
 ### Changed
 - The bot says "учасник" instead of "студент" everywhere, so it fits any group, not only a class.
   The `/students` command keeps its name.

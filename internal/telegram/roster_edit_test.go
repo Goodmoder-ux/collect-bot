@@ -196,3 +196,44 @@ func TestProfileButtons(t *testing.T) {
 }
 
 func ptr[T any](value T) *T { return &value }
+
+func (f *fakeRoster) ListRegistered(context.Context) ([]domain.Student, error) {
+	var result []domain.Student
+	for _, student := range f.roster {
+		if student.TelegramID != nil && student.ArchivedAt == nil {
+			result = append(result, student)
+		}
+	}
+	return result, nil
+}
+
+func (f *fakePayments) ListForCollection(_ context.Context, collectionID int64) ([]domain.Payment, error) {
+	var result []domain.Payment
+	for _, payment := range f.payments {
+		if payment.CollectionID != nil && *payment.CollectionID == collectionID {
+			result = append(result, payment)
+		}
+	}
+	return result, nil
+}
+
+func TestStatusKeepsArchivedPayers(t *testing.T) {
+	archivedAt := time.Now()
+	repo := &fakeRoster{roster: []domain.Student{
+		{ID: 1, FullName: "Сокіл", TelegramID: ptr(int64(500))},
+		{ID: 2, FullName: "Грак", ArchivedAt: &archivedAt},
+	}}
+	payments := &fakePayments{payments: []domain.Payment{
+		{ID: 1, Amount: 15000, StudentID: ptr(int64(2)), CollectionID: ptr(int64(3)), MatchMethod: "auto"},
+	}}
+	b := &Bot{students: repo}
+	c := &fakeContext{}
+	if err := b.sendCollectionStatus(c, 3, testCollections(), payments, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Сплачено: 1/2 (50%)", "✅ Грак (в архіві)", "❌ Сокіл"} {
+		if !strings.Contains(c.sent[0], want) {
+			t.Fatalf("status = %q, want it to contain %q", c.sent[0], want)
+		}
+	}
+}
